@@ -1,0 +1,64 @@
+name: Avisos
+
+on:
+  schedule:
+    - cron: "3,18,33,48 * * * *"
+  workflow_dispatch:
+    inputs:
+      prueba:
+        description: "Mandar un aviso ya, para probar"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: avisos
+  cancel-in-progress: false
+
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Recuperar qué avisos ya salieron
+        uses: actions/cache/restore@v4
+        with:
+          path: estado
+          key: estado-${{ github.run_id }}
+          restore-keys: estado-
+
+      - name: Instalar
+        run: npm ci --prefix avisos --no-audit --no-fund
+
+      - name: Mandar si toca
+        run: node avisos/enviar.mjs
+        env:
+          VAPID_PUBLIC: ${{ secrets.VAPID_PUBLIC }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+          FARO_SUBS: ${{ secrets.FARO_SUBS }}
+          FARO_SAL: ${{ secrets.FARO_SAL }}
+          FARO_PRUEBA: ${{ inputs.prueba }}
+
+      - name: Guardar estado
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: estado
+          key: estado-${{ github.run_id }}
+
+      # GitHub apaga los horarios automáticos después de 60 días sin cambios en el repo.
+      # Volver a habilitarlo en cada corrida lo mantiene andando.
+      - name: Mantener activo
+        if: always()
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/avisos.yml/enable" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
