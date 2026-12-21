@@ -106,6 +106,9 @@ textarea{width:100%;font:13px/1.4 ui-monospace,Menlo,monospace;border-radius:14p
 <script type="module">
 import T from "./textos.js";
 {
+// Versión: si hay una nueva publicada, se recarga sola (el iPhone a veces guarda la vieja).
+// Cambiarla junto con version.txt en cada publicación.
+const APP_VERSION="2026-12-21a";
 // Clave pública para los avisos (la privada vive solo en GitHub, como secreto).
 const VAPID_PUBLIC = "BFJifRViI_H9gO6wAq-92gXlE7Xuc7Mh5Kjeo1xUxmaAP1KtPsU02t80De85YrqwZHgOYaq3IXLqWx617hrxIOs";
 
@@ -248,11 +251,16 @@ function vFin(){
  <div class="row"><button class="ghost" data-go="home">Volver al faro</button></div></div>`;
 }
 
+// Qué actividad sugiere el aviso, si sugiere alguna.
+const SUG=[["piano",/piano/i],["trompeta",/trompeta/i],["meditar",/medit/i],["caminar",/camin/i],["escribir",/diario|escrib|cuaderno/i],["leer",/libro|cap[ií]tulo|p[aá]ginas/i]];
+const sugerida=t=>(SUG.find(([,r])=>r.test(t||""))||[])[0]||null;
 function vAviso(){
  if(!cur.txt)cur.txt=cur.yt?pick(T.youtube):avisoTexto();
  if(!cur.q)cur.q=pick(T.checkin.pregunta);
- const st=cur.st||0;let body="";
- if(st===0)body=`<h2>${esc(cur.q)}</h2><button class="opt" data-av="elegi">Algo que elegí</button><button class="opt" data-av="pantalla">Pantalla</button><button class="opt" data-av="descanso">Descansando</button>`;
+ const sg=cur.yt?null:sugerida(cur.txt),a=sg&&ACT.find(x=>x.id===sg);
+ const st=cur.st||(a?"sug":0);let body="";
+ if(st==="sug")body=`<h2>${esc(T.checkin.hiciste[sg])}</h2><button class="opt" data-av="hecho">Ya lo hice</button>${canDo(a)?`<button class="opt" data-act="${sg}">Voy ahora</button>`:""}<button class="opt" data-av="otro">Ahora no</button>`;
+ if(st===0||st==="otro")body=`<h2>${esc(cur.q)}</h2><button class="opt" data-av="elegi">Algo que elegí</button><button class="opt" data-av="pantalla">Pantalla</button><button class="opt" data-av="descanso">Descansando</button>`;
  if(st==="pantalla")body=`<p class="lead">¿Te está gustando o te está cansando?</p><div class="row"><button class="pri" data-av="gusta">Me gusta</button><button class="pri sun" data-av="cansa">Me cansa</button></div>`;
  if(st==="cansa")body=`<p class="lead">${esc(cur.cansa)}</p><div class="grid" style="margin-top:12px">${ACT.filter(canDo).map(a=>`<button class="tile" data-act="${a.id}">${I[a.id]}${a.n}</button>`).join("")}</div>`;
  return back()+`<section class="band"><div class="card"><small>Faro</small><p class="quote">${esc(cur.txt)}</p></div></section><section class="band">${body}</section>`;
@@ -279,7 +287,7 @@ function vAjustes(){
  <h2 style="margin-top:20px">Avisos</h2>${sel("avDesde",hrs(12,22),"Desde")}${sel("avHasta",hrs(19,24),"Hasta")}${cant}
  <h2 style="margin-top:20px">Instrumentos</h2>${sel("trompeta",hrs(18,23),"Trompeta hasta")}${sel("piano",hrs(18,24),"Piano hasta")}
  <div class="card" style="margin-top:20px"><small>Avisos al celular</small>${av}</div>
- ${perm==="granted"&&S.code?"":`<div class="row"><button class="link" data-probar>Ver cómo se ve un aviso</button></div>`}</section>`;
+ ${perm==="granted"&&S.code?"":`<div class="row"><button class="link" data-probar>Ver cómo se ve un aviso</button></div>`}<p class="note" style="margin-top:24px;text-align:center">Versión ${APP_VERSION}</p></section>`;
 }
 
 const V={home:vHome,act:vAct,sos:vSos,fin:vFin,aviso:vAviso,ajustes:vAjustes};
@@ -351,6 +359,7 @@ document.addEventListener("click",e=>{
   if(d.ola==="todavia"){S.ola={t:Date.now()-14*60000};save();go({v:"sos",s:{step:3,mood:"nose"}});return}
   S.ola.done=true;save();const x=T[d.ola];go({v:"fin",t:pick(x.t),s:pick(x.s)});return}
  if(d.av){
+  if(d.av==="hecho"){go({v:"fin",t:pick(T.checkin.hecho)});return}
   if(d.av==="elegi"){go({v:"fin",t:pick(T.checkin.elegi)});return}
   if(d.av==="descanso"){go({v:"fin",t:pick(T.checkin.descanso)});return}
   if(d.av==="gusta"){go({v:"fin",t:pick(T.checkin.gusta)});return}
@@ -377,31 +386,48 @@ function abrirUrl(u){
  return true;
 }
 const fromUrl=()=>{if(!abrirUrl(new URL(location.href)))go({v:"home"})};
-// Aviso tocado con Faro ya abierta: el service worker lo deja «pendiente» y además manda un mensaje.
-async function pendiente(){
+// Avisos guardados por el service worker:
+// «pendiente» = lo tocaste (vale 10 min). «ultimo» = llegó uno (vale 30 min, se muestra una sola vez,
+// y no te saca de algo que estés haciendo en Faro).
+const LIBRE=["home","ajustes","fin","aviso"];
+async function revisarAviso(){
  try{
-  const c=await caches.open("faro-aviso"),r=await c.match("pendiente");if(!r)return false;
-  await c.delete("pendiente");const p=await r.json();
-  return Date.now()-p.t<10*60000&&abrirUrl(new URL(p.url));
+  const c=await caches.open("faro-aviso"),leer=async k=>{const r=await c.match(k);return r?r.json():null};
+  const p=await leer("pendiente"),u=await leer("ultimo"),now=Date.now();let url=null;
+  if(p&&now-p.t<10*60000)url=p.url;
+  else if(u&&!u.visto&&now-u.t<30*60000&&LIBRE.includes(cur.v))url=u.url;
+  if(p)await c.delete("pendiente");
+  if(!url)return false;
+  if(u&&!u.visto)await c.put("ultimo",new Response(JSON.stringify(Object.assign(u,{visto:true}))));
+  const nu=new URL(url);
+  if(cur.v==="aviso"&&cur.txt===(nu.searchParams.get("m")||""))return true;
+  return abrirUrl(nu);
  }catch(e){return false}
 }
-// Versión: si hay una nueva publicada, se recarga sola (el iPhone a veces guarda la vieja).
-const APP_VERSION="2026-12-20c";
+// El iPhone a veces muestra la app antes de que el service worker termine de guardar: se mira unas veces.
+let buscando=false;
+async function buscarAviso(){
+ if(buscando)return false;buscando=true;
+ try{for(const w of [0,500,1000,1500]){if(w)await new Promise(r=>setTimeout(r,w));if(document.hidden)break;if(await revisarAviso())return true}return false}
+ finally{buscando=false}
+}
 async function revisarVersion(){
  try{const v=(await (await fetch("version.txt?"+Date.now(),{cache:"no-store"})).text()).trim();
   if(v&&v!==APP_VERSION&&!sessionStorage.getItem("faro.v."+v)){sessionStorage.setItem("faro.v."+v,"1");location.replace(location.pathname+"?v="+encodeURIComponent(v)+location.hash)}}catch(e){}
 }
 addEventListener("hashchange",fromUrl);
-document.addEventListener("visibilitychange",async()=>{
+document.addEventListener("visibilitychange",()=>{
  if(document.hidden)return;
- if(await pendiente())return;
- if(cur.v==="home"){render();revisarVersion()}
+ if(cur.v==="home")render();
+ if(cur.v==="home"||cur.v==="ajustes")revisarVersion();
+ buscarAviso();
 });
+addEventListener("focus",()=>buscarAviso());
 if("serviceWorker" in navigator){
  navigator.serviceWorker.register("sw.js").catch(()=>{});
- navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.tipo==="aviso"){caches.open("faro-aviso").then(c=>c.delete("pendiente")).catch(()=>{});abrirUrl(new URL(e.data.url))}});
+ navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.tipo==="aviso"){revisarAviso().then(ok=>{if(!ok)abrirUrl(new URL(e.data.url))})}});
 }
-(async()=>{if(!(await pendiente()))fromUrl();revisarVersion()})();
+fromUrl();revisarVersion();buscarAviso();
 }
 </script>
 </body>

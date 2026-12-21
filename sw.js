@@ -7,12 +7,17 @@ self.addEventListener("push", e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
   const body = d.body || "Che, ¿cómo venís?";
-  e.waitUntil(self.registration.showNotification(d.title || "Faro", {
+  const url = new URL(d.url || "./?m=" + encodeURIComponent(body) + "#aviso", self.registration.scope).href;
+  // Se guarda el último aviso: si abrís Faro al rato (tocando el aviso o desde el ícono), te muestra la pregunta.
+  const guardar = caches.open("faro-aviso")
+    .then(c => c.put("ultimo", new Response(JSON.stringify({ url, t: Date.now() }))))
+    .catch(() => {});
+  e.waitUntil(Promise.all([guardar, self.registration.showNotification(d.title || "Faro", {
     body,
     icon: "icon-192.png",
     badge: "icon-192.png",
-    data: { url: d.url || "./?m=" + encodeURIComponent(body) + "#aviso" }
-  }));
+    data: { url }
+  })]));
 });
 
 // Al tocar un aviso: si Faro ya estaba abierta de fondo, el iPhone solo la trae al frente.

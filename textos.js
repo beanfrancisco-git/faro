@@ -89,6 +89,11 @@ export default {
   // Al tocar un aviso
   checkin: {
     pregunta: ["¿En qué andás?", "¿Qué estás haciendo ahora?"],
+    hiciste: {
+      meditar: "¿Meditaste hoy?", escribir: "¿Escribiste hoy?", caminar: "¿Caminaste hoy?",
+      leer: "¿Leíste hoy?", piano: "¿Tocaste el piano hoy?", trompeta: "¿Tocaste la trompeta hoy?"
+    },
+    hecho: ["Bien ahí. Lo de hoy ya está.", "Listo. No tenés nada que demostrar.", "Eso. Si te pinta otro rato, dale. Si no, descansá."],
     elegi: ["Bien ahí. Seguí en eso.", "Eso. Cerrá Faro y seguí."],
     descanso: ["Descansar también vale. Sin culpa.", "Bien. Descansá de verdad, sin pantalla de fondo."],
     gusta: ["Entonces disfrutalo. Ponele un final y cortá ahí.", "Dale. Elegí ahora cuándo cortar."],
