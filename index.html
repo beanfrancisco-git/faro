@@ -368,17 +368,40 @@ document.addEventListener("change",e=>{
 });
 
 /* ---------- arranque ---------- */
-function fromUrl(){
- const h=location.hash.slice(1),m=new URLSearchParams(location.search).get("m");
+function abrirUrl(u){
+ const h=u.hash.slice(1),m=u.searchParams.get("m");
  if(h==="aviso")go({v:"aviso",txt:m||""});
  else if(h==="youtube")go({v:"aviso",yt:true});
  else if(h==="boton")go({v:"sos",s:{step:0}});
- else go({v:"home"});
+ else return false;
+ return true;
+}
+const fromUrl=()=>{if(!abrirUrl(new URL(location.href)))go({v:"home"})};
+// Aviso tocado con Faro ya abierta: el service worker lo deja «pendiente» y además manda un mensaje.
+async function pendiente(){
+ try{
+  const c=await caches.open("faro-aviso"),r=await c.match("pendiente");if(!r)return false;
+  await c.delete("pendiente");const p=await r.json();
+  return Date.now()-p.t<10*60000&&abrirUrl(new URL(p.url));
+ }catch(e){return false}
+}
+// Versión: si hay una nueva publicada, se recarga sola (el iPhone a veces guarda la vieja).
+const APP_VERSION="2026-12-20c";
+async function revisarVersion(){
+ try{const v=(await (await fetch("version.txt?"+Date.now(),{cache:"no-store"})).text()).trim();
+  if(v&&v!==APP_VERSION&&!sessionStorage.getItem("faro.v."+v)){sessionStorage.setItem("faro.v."+v,"1");location.replace(location.pathname+"?v="+encodeURIComponent(v)+location.hash)}}catch(e){}
 }
 addEventListener("hashchange",fromUrl);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&cur.v==="home")render()});
-if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{})}
-fromUrl();
+document.addEventListener("visibilitychange",async()=>{
+ if(document.hidden)return;
+ if(await pendiente())return;
+ if(cur.v==="home"){render();revisarVersion()}
+});
+if("serviceWorker" in navigator){
+ navigator.serviceWorker.register("sw.js").catch(()=>{});
+ navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.tipo==="aviso"){caches.open("faro-aviso").then(c=>c.delete("pendiente")).catch(()=>{});abrirUrl(new URL(e.data.url))}});
+}
+(async()=>{if(!(await pendiente()))fromUrl();revisarVersion()})();
 }
 </script>
 </body>
