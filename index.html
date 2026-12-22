@@ -108,7 +108,7 @@ import T from "./textos.js";
 {
 // Versión: si hay una nueva publicada, se recarga sola (el iPhone a veces guarda la vieja).
 // Cambiarla junto con version.txt en cada publicación.
-const APP_VERSION="2026-12-21a";
+const APP_VERSION="2026-12-22a";
 // Clave pública para los avisos (la privada vive solo en GitHub, como secreto).
 const VAPID_PUBLIC = "BFJifRViI_H9gO6wAq-92gXlE7Xuc7Mh5Kjeo1xUxmaAP1KtPsU02t80De85YrqwZHgOYaq3IXLqWx617hrxIOs";
 
@@ -260,8 +260,8 @@ function vAviso(){
  const sg=cur.yt?null:sugerida(cur.txt),a=sg&&ACT.find(x=>x.id===sg);
  const st=cur.st||(a?"sug":0);let body="";
  if(st==="sug")body=`<h2>${esc(T.checkin.hiciste[sg])}</h2><button class="opt" data-av="hecho">Ya lo hice</button>${canDo(a)?`<button class="opt" data-act="${sg}">Voy ahora</button>`:""}<button class="opt" data-av="otro">Ahora no</button>`;
- if(st===0||st==="otro")body=`<h2>${esc(cur.q)}</h2><button class="opt" data-av="elegi">Algo que elegí</button><button class="opt" data-av="pantalla">Pantalla</button><button class="opt" data-av="descanso">Descansando</button>`;
- if(st==="pantalla")body=`<p class="lead">¿Te está gustando o te está cansando?</p><div class="row"><button class="pri" data-av="gusta">Me gusta</button><button class="pri sun" data-av="cansa">Me cansa</button></div>`;
+ if(st===0||st==="otro")body=`<h2>${esc(cur.q)}</h2><button class="opt" data-av="elegi">Algo que elegí</button><button class="opt" data-av="pantalla">YouTube o pantalla</button><button class="opt" data-av="descanso">Descansando</button>`;
+ if(st==="pantalla"){if(!cur.pq)cur.pq=pick(T.checkin.eleccion);body=`<h2>${esc(cur.pq)}</h2><button class="opt" data-av="gusta">Lo elegí y me gusta</button><button class="opt" data-av="auto">Piloto automático</button><button class="opt" data-av="cansa">Ya me aburre</button>`}
  if(st==="cansa")body=`<p class="lead">${esc(cur.cansa)}</p><div class="grid" style="margin-top:12px">${ACT.filter(canDo).map(a=>`<button class="tile" data-act="${a.id}">${I[a.id]}${a.n}</button>`).join("")}</div>`;
  return back()+`<section class="band"><div class="card"><small>Faro</small><p class="quote">${esc(cur.txt)}</p></div></section><section class="band">${body}</section>`;
 }
@@ -364,6 +364,7 @@ document.addEventListener("click",e=>{
   if(d.av==="descanso"){go({v:"fin",t:pick(T.checkin.descanso)});return}
   if(d.av==="gusta"){go({v:"fin",t:pick(T.checkin.gusta)});return}
   if(d.av==="cansa")cur.cansa=pick(T.checkin.cansa);
+  if(d.av==="auto"){cur.cansa=pick(T.checkin.auto);d.av="cansa"}
   cur.st=d.av;render();return}
  if("activar" in d){activar();return}
  if("probar" in d){probar();return}
@@ -380,7 +381,8 @@ document.addEventListener("change",e=>{
 function abrirUrl(u){
  const h=u.hash.slice(1),m=u.searchParams.get("m");
  if(h==="aviso")go({v:"aviso",txt:m||""});
- else if(h==="youtube")go({v:"aviso",yt:true});
+ else if(h==="youtube")go({v:"aviso",yt:true,st:"pantalla"});
+ else if(h==="seguir")go({v:"aviso",txt:m||"",st:"pantalla"});
  else if(h==="boton")go({v:"sos",s:{step:0}});
  else return false;
  return true;

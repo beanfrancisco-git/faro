@@ -96,7 +96,9 @@ export default {
     hecho: ["Bien ahí. Lo de hoy ya está.", "Listo. No tenés nada que demostrar.", "Eso. Si te pinta otro rato, dale. Si no, descansá."],
     elegi: ["Bien ahí. Seguí en eso.", "Eso. Cerrá Faro y seguí."],
     descanso: ["Descansar también vale. Sin culpa.", "Bien. Descansá de verdad, sin pantalla de fondo."],
-    gusta: ["Entonces disfrutalo. Ponele un final y cortá ahí.", "Dale. Elegí ahora cuándo cortar."],
+    eleccion: ["¿Lo elegiste vos o ya es piloto automático?", "¿Lo estás eligiendo o te está llevando?"],
+    gusta: ["Disfrutalo, que lo elegiste vos.", "Bien. Es tu rato, disfrutalo sin culpa."],
+    auto: ["Te diste cuenta, que es lo más difícil. Cortá acá.", "Piloto automático. Apagalo: levantate y cambiá de lugar."],
     cansa: ["Cortala. Ya está. ¿Qué te hace bien?", "Cerrá. Los primeros minutos son incómodos, después pasa."]
   },
 
