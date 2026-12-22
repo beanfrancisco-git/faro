@@ -413,6 +413,8 @@ async function buscarAviso(){
 }
 async function revisarVersion(){
  try{const v=(await (await fetch("version.txt?"+Date.now(),{cache:"no-store"})).text()).trim();
+  // Si mientras tanto se abrió un aviso (u otra cosa), no se recarga: se actualiza la próxima vez.
+  if(cur.v!=="home"&&cur.v!=="ajustes")return;
   if(v&&v!==APP_VERSION&&!sessionStorage.getItem("faro.v."+v)){sessionStorage.setItem("faro.v."+v,"1");location.replace(location.pathname+"?v="+encodeURIComponent(v)+location.hash)}}catch(e){}
 }
 addEventListener("hashchange",fromUrl);

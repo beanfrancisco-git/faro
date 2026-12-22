@@ -37,16 +37,32 @@ function enZona(date, tz) {
 }
 
 // Plan del día: minutos (desde las 00:00) en que cae cada aviso.
-function plan(dia, c, clave) {
-  const r = seeded(FARO_SAL + dia.fecha + clave);
+// De lunes a viernes no hay avisos después de las 22:40 (a esa hora ya no sirve proponer cosas).
+// Las ganas aparecen después de las 21: la mitad de los avisos (redondeando para arriba) cae de 21 en adelante.
+const FIN_LABORABLE = 22 * 60 + 40, PICO = 21 * 60;
+function franja(dia, c) {
   const laborable = !["Sat", "Sun"].includes(dia.dow);
   let a = c.avDesde * 60, b = c.avHasta * 60;
   if (laborable && a < c.trabHasta * 60 && b > c.trabDesde * 60) a = Math.max(a, c.trabHasta * 60);
+  if (laborable) b = Math.min(b, FIN_LABORABLE);
+  return [a, b];
+}
+function plan(dia, c, clave) {
+  const r = seeded(FARO_SAL + dia.fecha + clave);
+  const [a, b] = franja(dia, c);
   if (b - a < 30) return [];
   const n = c.avMin + Math.floor(r() * (c.avMax - c.avMin + 1));
-  const seg = (b - a) / Math.max(n, 1), out = [];
-  for (let i = 0; i < n; i++) out.push(Math.round(a + seg * i + seg * (0.2 + 0.6 * r())));
-  return out;
+  const reparto = (desde, hasta, k) => {
+    const seg = (hasta - desde) / k, out = [];
+    for (let i = 0; i < k; i++) out.push(Math.round(desde + seg * i + seg * (0.2 + 0.6 * r())));
+    return out;
+  };
+  // Si la franja cruza las 21 y hay lugar antes y después, se parte en dos.
+  if (a < PICO - 30 && b > PICO + 30 && n > 0) {
+    const tarde = Math.ceil(n / 2);
+    return [...reparto(a, PICO, n - tarde), ...reparto(PICO, b, tarde)];
+  }
+  return n > 0 ? reparto(a, b, n) : [];
 }
 
 const ahora = new Date();
@@ -68,7 +84,8 @@ for (const cod of codigos) {
   for (const [dia, extra] of [[hoy, 0], [ayer, 1440]]) {
     for (const t of plan(dia, c, clave)) {
       const atraso = hoy.min + extra - t, id = dia.fecha + "@" + t;
-      if (atraso >= 0 && atraso <= TOLERANCIA && !e.hechos.includes(id)) debidos.push(id);
+      const pasado = hoy.min + extra > franja(dia, c)[1] + 10;
+      if (atraso >= 0 && atraso <= TOLERANCIA && !pasado && !e.hechos.includes(id)) debidos.push(id);
     }
   }
   if (PRUEBA) debidos.push("prueba@" + ahora.getTime());
