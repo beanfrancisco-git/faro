@@ -1,8 +1,7 @@
 name: Avisos
 
+# Los avisos ahora los manda el servidor de Cloudflare (servidor/). Esto queda solo para mandar uno a mano.
 on:
-  schedule:
-    - cron: "3,18,33,48 * * * *"
   workflow_dispatch:
     inputs:
       prueba:

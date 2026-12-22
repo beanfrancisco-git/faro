@@ -9,6 +9,6 @@ crons = ["* * * * *"]
 # El id se completa al crear el espacio con: npx wrangler kv namespace create FARO
 [[kv_namespaces]]
 binding = "FARO"
-id = "PENDIENTE"
+id = "557175cdd2264feca44b867751946326"
 
 # Secretos (no van acá): VAPID_PUBLIC, VAPID_PRIVATE, FARO_SAL  →  npx wrangler secret put NOMBRE
