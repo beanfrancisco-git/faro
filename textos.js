@@ -87,6 +87,26 @@ export default {
   nopude: { t: ["Está bien. Seguí.", "Pasó. No te quedes ahí.", "No arrancás de cero."], s: ["El fracaso no existe: es una oportunidad. Mañana el celu duerme afuera.", "Sin culpa, que la culpa no tiene fin. Mañana, otra vez.", "Fijate qué lo hizo fácil y hacelo más difícil mañana."] },
 
   // Al tocar un aviso
+  // Repreguntas del servidor, al rato de haber dicho «lo elegí» o «una peli».
+  repregunta: {
+    sigue: [
+      "¿Seguís con eso? ¿Lo seguís eligiendo?",
+      "Che, ¿esto lo seguís eligiendo vos o ya te está llevando?",
+      "¿Todavía lo disfrutás o ya es piloto automático?",
+      "Pregunta de rutina: ¿seguís eligiendo esto?",
+      "¿Cómo viene? ¿Te sigue dando algo?"
+    ],
+    tarde: [
+      "Ya es tarde. ¿Lo seguís eligiendo o es hora de la cama?",
+      "¿Seguís? Mirá la hora. Mañana te querés despertar bien.",
+      "¿Esto o dormir? Elegí vos."
+    ],
+    peli: [
+      "¿Terminó la peli? ¿Y ahora qué elegís?",
+      "Si la peli terminó, no la estires con otra cosa. ¿Qué hacés ahora?"
+    ]
+  },
+
   checkin: {
     pregunta: ["¿En qué andás?", "¿Qué estás haciendo ahora?"],
     hiciste: {
@@ -98,7 +118,10 @@ export default {
     descanso: ["Descansar también vale. Sin culpa.", "Bien. Descansá de verdad, sin pantalla de fondo."],
     eleccion: ["¿Lo elegiste vos o ya es piloto automático?", "¿Lo estás eligiendo o te está llevando?"],
     gusta: ["Disfrutalo, que lo elegiste vos.", "Bien. Es tu rato, disfrutalo sin culpa."],
-    auto: ["Te diste cuenta, que es lo más difícil. Cortá acá.", "Piloto automático. Apagalo: levantate y cambiá de lugar."],
+    // Con el servidor andando: avisa que al rato vuelve a preguntar.
+    gustaSigue: ["Disfrutalo, que lo elegiste vos. Al rato te pregunto de nuevo.", "Bien. Es tu rato. En un rato, cuando no te lo esperes, te pregunto otra vez."],
+    peli: ["Disfrutá la peli. No te jodo hasta que termine.", "Dale. Una peli se mira entera. Después hablamos."],
+    auto: ["Te diste cuenta, que es lo más difícil. Cortá acá.", "Piloto automático. Apagalo: levantate y cambiá de lugar.", "Probá aburrirte dos minutos de verdad. Sin nada. Así empieza la meditación."],
     cansa: ["Cortala. Ya está. ¿Qué te hace bien?", "Cerrá. Los primeros minutos son incómodos, después pasa."]
   },
 
@@ -121,6 +144,16 @@ export default {
     "¿Qué fue incómodo hoy y qué aprendiste?",
     "¿Qué tenés hoy que es suficiente?",
     "¿Qué te está diciendo la voz de adentro?",
-    "¿Qué te preocupa? ¿Qué podés hacer mañana con eso?"
+    "¿Qué te preocupa? ¿Qué podés hacer mañana con eso?",
+    // Las preguntas de «Once preguntas».
+    "¿Qué clase de vida querés tener?",
+    "¿Con qué te querés obsesionar, sanamente?",
+    "¿Qué cosas merecen tu atención constante?",
+    "¿A qué te querés aferrar sin soltarlo jamás?",
+    "¿Cuándo y cuánto invertís en vos?",
+    "¿Cuándo y cuánto invertís en los demás?",
+    "¿Qué podés ofrecerle al mundo para que sea un poco más bonito?",
+    "¿Cómo querés llegar a viejo?",
+    "¿Qué dice tu voz cuando estás a solas?"
   ]
 };

@@ -1,0 +1,14 @@
+# Faro · servidor de avisos. Se sube con: npx wrangler deploy
+name = "faro-avisos"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[triggers]
+crons = ["* * * * *"]
+
+# El id se completa al crear el espacio con: npx wrangler kv namespace create FARO
+[[kv_namespaces]]
+binding = "FARO"
+id = "PENDIENTE"
+
+# Secretos (no van acá): VAPID_PUBLIC, VAPID_PRIVATE, FARO_SAL  →  npx wrangler secret put NOMBRE

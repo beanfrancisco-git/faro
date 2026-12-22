@@ -108,7 +108,9 @@ import T from "./textos.js";
 {
 // Versión: si hay una nueva publicada, se recarga sola (el iPhone a veces guarda la vieja).
 // Cambiarla junto con version.txt en cada publicación.
-const APP_VERSION="2026-12-22a";
+const APP_VERSION="2026-12-22b";
+// Servidor de avisos (Cloudflare). Vacío = todavía no está: se usa el código para pegarle a Claude.
+const SERVIDOR="";
 // Clave pública para los avisos (la privada vive solo en GitHub, como secreto).
 const VAPID_PUBLIC = "BFJifRViI_H9gO6wAq-92gXlE7Xuc7Mh5Kjeo1xUxmaAP1KtPsU02t80De85YrqwZHgOYaq3IXLqWx617hrxIOs";
 
@@ -139,6 +141,27 @@ let S={};
 try{S=JSON.parse(localStorage.getItem(K))||{}}catch(e){S={}}
 S.cfg=Object.assign({},CFG0,S.cfg||{});
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+// Identidad de este celular ante el servidor (no dice nada de vos: dos textos al azar).
+const azar=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,"0")).join("");
+if(!S.dev){S.dev={id:"c-"+azar(8),secreto:azar(24)};save()}
+async function alServidor(ruta,datos){
+ if(!SERVIDOR)return null;
+ try{const r=await fetch(SERVIDOR+ruta,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({id:S.dev.id,secreto:S.dev.secreto},datos)),keepalive:true});return r}catch(e){return null}
+}
+// Se anota sola (o actualiza horarios) cuando hay permiso y suscripción.
+async function registrar(){
+ if(!SERVIDOR||!("serviceWorker" in navigator)||!("Notification" in window)||Notification.permission!=="granted")return false;
+ try{
+  const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(!sub)return false;
+  S.sub=sub.toJSON();
+  const huella=JSON.stringify([S.sub.endpoint,S.cfg,Intl.DateTimeFormat().resolvedOptions().timeZone]);
+  if(S.reg===huella)return true;
+  const r=await alServidor("/registrar",{sub:S.sub,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,cfg:S.cfg});
+  if(r&&r.ok){S.reg=huella;save();return true}
+ }catch(e){}
+ return false;
+}
+const seguir=modo=>{if(S.reg)alServidor("/seguir",{modo})};
 
 /* ---------- utilidades ---------- */
 const $=s=>document.querySelector(s);
@@ -261,7 +284,7 @@ function vAviso(){
  const st=cur.st||(a?"sug":0);let body="";
  if(st==="sug")body=`<h2>${esc(T.checkin.hiciste[sg])}</h2><button class="opt" data-av="hecho">Ya lo hice</button>${canDo(a)?`<button class="opt" data-act="${sg}">Voy ahora</button>`:""}<button class="opt" data-av="otro">Ahora no</button>`;
  if(st===0||st==="otro")body=`<h2>${esc(cur.q)}</h2><button class="opt" data-av="elegi">Algo que elegí</button><button class="opt" data-av="pantalla">YouTube o pantalla</button><button class="opt" data-av="descanso">Descansando</button>`;
- if(st==="pantalla"){if(!cur.pq)cur.pq=pick(T.checkin.eleccion);body=`<h2>${esc(cur.pq)}</h2><button class="opt" data-av="gusta">Lo elegí y me gusta</button><button class="opt" data-av="auto">Piloto automático</button><button class="opt" data-av="cansa">Ya me aburre</button>`}
+ if(st==="pantalla"){if(!cur.pq)cur.pq=pick(T.checkin.eleccion);body=`<h2>${esc(cur.pq)}</h2><button class="opt" data-av="gusta">Lo elegí y me gusta</button><button class="opt" data-av="peli">Una peli</button><button class="opt" data-av="auto">Piloto automático</button><button class="opt" data-av="cansa">Ya me aburre</button>`}
  if(st==="cansa")body=`<p class="lead">${esc(cur.cansa)}</p><div class="grid" style="margin-top:12px">${ACT.filter(canDo).map(a=>`<button class="tile" data-act="${a.id}">${I[a.id]}${a.n}</button>`).join("")}</div>`;
  return back()+`<section class="band"><div class="card"><small>Faro</small><p class="quote">${esc(cur.txt)}</p></div></section><section class="band">${body}</section>`;
 }
@@ -277,6 +300,8 @@ function vAjustes(){
   av=isIOS&&!standalone()?`<p style="margin:6px 0 0">Para que lleguen, Faro tiene que estar instalada:</p><ol class="steplist"><li>Abrir esta página en Safari.</li><li>Compartir → <b>Agregar a inicio</b>.</li><li>Abrir Faro desde el ícono y volver acá.</li></ol>`:`<p style="margin:6px 0 0">Este navegador no recibe avisos.</p>`;
  }else if(perm!=="granted"||!S.code){
   av=`<p style="margin:6px 0 0">Entre ${c.avMin} y ${c.avMax} por tarde, a horas al azar, entre las ${hh(c.avDesde)} y las ${hh(c.avHasta)}.</p><div class="row"><button class="pri" data-activar>Activar avisos</button></div><p class="note" id="avmsg"></p>`;
+ }else if(SERVIDOR){
+  av=`<p style="margin:6px 0 0">${S.reg?"Avisos activados en este celular.":"Anotando este celular…"} Entre ${c.avMin} y ${c.avMax} por tarde, entre las ${hh(c.avDesde)} y las ${hh(c.avHasta)}${c.avHasta*60>22*60+40?" (de lunes a viernes, hasta las 22:40)":""}.</p><div class="row"><button class="ghost" data-probar>Probar un aviso</button></div><p class="note" id="avmsg"></p>`;
  }else{
   const viejo=S.codeCfg!==JSON.stringify(c);
   av=`<p style="margin:6px 0 0">${viejo?"Cambiaron los horarios: este es el código nuevo.":"Avisos activados en este celular."} Para que empiecen a llegar, hay que pasarle este código a Claude una vez.</p>
@@ -308,10 +333,12 @@ async function activar(){
   const reg=await navigator.serviceWorker.ready;
   let sub=await reg.pushManager.getSubscription();
   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUBLIC)});
-  S.sub=sub.toJSON();S.code=true;save();render();
+  S.sub=sub.toJSON();S.code=true;save();await registrar();render();
  }catch(e){msg.textContent="No se pudo activar: "+e.message}
 }
 async function probar(){
+ if(SERVIDOR&&S.reg){const m=$("#avmsg");if(m)m.textContent="Mandando…";const r=await alServidor("/probar",{});
+  if(m)m.textContent=r&&r.ok?"Listo. Bloqueá el celu: en unos segundos te llega.":"No salió. Probá de nuevo en un rato.";return}
  const txt=avisoTexto();
  if(("Notification" in window)&&Notification.permission==="granted"&&"serviceWorker" in navigator){
   try{const reg=await navigator.serviceWorker.ready;await reg.showNotification("Faro",{body:txt,icon:"icon-192.png",data:{url:"./?m="+encodeURIComponent(txt)+"#aviso"}});const m=$("#avmsg");if(m)m.textContent="Listo. Si estás con Faro abierta, puede que no se vea: bloqueá el celu y probá de nuevo.";return}catch(e){}
@@ -360,9 +387,11 @@ document.addEventListener("click",e=>{
   S.ola.done=true;save();const x=T[d.ola];go({v:"fin",t:pick(x.t),s:pick(x.s)});return}
  if(d.av){
   if(d.av==="hecho"){go({v:"fin",t:pick(T.checkin.hecho)});return}
-  if(d.av==="elegi"){go({v:"fin",t:pick(T.checkin.elegi)});return}
-  if(d.av==="descanso"){go({v:"fin",t:pick(T.checkin.descanso)});return}
-  if(d.av==="gusta"){go({v:"fin",t:pick(T.checkin.gusta)});return}
+  if(d.av==="elegi"){seguir("corte");go({v:"fin",t:pick(T.checkin.elegi)});return}
+  if(d.av==="descanso"){seguir("corte");go({v:"fin",t:pick(T.checkin.descanso)});return}
+  if(d.av==="gusta"){seguir("elegido");go({v:"fin",t:pick(S.reg?T.checkin.gustaSigue:T.checkin.gusta)});return}
+  if(d.av==="peli"){seguir("peli");go({v:"fin",t:pick(T.checkin.peli)});return}
+  if(d.av==="auto"||d.av==="cansa")seguir("corte");
   if(d.av==="cansa")cur.cansa=pick(T.checkin.cansa);
   if(d.av==="auto"){cur.cansa=pick(T.checkin.auto);d.av="cansa"}
   cur.st=d.av;render();return}
@@ -374,7 +403,7 @@ document.addEventListener("change",e=>{
  const el=e.target;if(el.tagName!=="SELECT")return;
  if(el.id==="cant"){const[a,b]=el.value.split("-").map(Number);S.cfg.avMin=a;S.cfg.avMax=b}
  else if(el.id in S.cfg)S.cfg[el.id]=+el.value;
- save();render();
+ save();render();registrar();
 });
 
 /* ---------- arranque ---------- */
@@ -431,7 +460,7 @@ if("serviceWorker" in navigator){
  navigator.serviceWorker.register("sw.js").catch(()=>{});
  navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.tipo==="aviso"){revisarAviso().then(ok=>{if(!ok)abrirUrl(new URL(e.data.url))})}});
 }
-fromUrl();revisarVersion();buscarAviso();
+fromUrl();revisarVersion();buscarAviso();registrar();
 }
 </script>
 </body>
